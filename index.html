@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>👑 三國大富翁 9.0 Emperor Edition</title>
+
+<style>
+body{
+margin:0;
+font-family:"Microsoft JhengHei",sans-serif;
+background:radial-gradient(circle at top,#5b2c6f,#1f2a44,#0b1320);
+color:white;
+text-align:center
+}
+
+h1{
+margin:12px;
+font-size:34px;
+letter-spacing:2px
+}
+
+#game{
+display:flex;
+justify-content:center;
+align-items:flex-start;
+gap:30px;
+padding:10px
+}
+
+/* BOARD */
+#board{
+display:grid;
+grid-template-columns:repeat(11,82px);
+grid-template-rows:repeat(11,82px);
+gap:4px;
+background:#1a1a1a;
+padding:10px;
+border-radius:16px;
+box-shadow:0 0 40px rgba(0,0,0,.8);
+position:relative
+}
+
+.centerMap{
+grid-column:2/11;
+grid-row:2/11;
+background:radial-gradient(circle,#203040,#0b1320);
+border-radius:12px;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+font-size:20px;
+color:#ffd54f;
+letter-spacing:2px;
+box-shadow:inset 0 0 20px rgba(0,0,0,.7)
+}
+
+.centerMap span{
+font-size:16px;
+color:#ccc
+}
+
+.cell{
+background:#f5e6c4;
+color:#222;
+font-size:12px;
+border-radius:6px;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+position:relative;
+font-weight:bold
+}
+
+.corner{
+background:#ffd54f;
+font-size:13px
+}
+
+.city{
+background:#fff8dc
+}
+
+.colorBar{
+position:absolute;
+top:0;
+left:0;
+right:0;
+height:8px;
+border-top-left-radius:6px;
+border-top-right-radius:6px
+}
+
+.ownerFlag{
+position:absolute;
+bottom:2px;
+right:4px;
+font-size:15px
+}
+
+.house{
+position:absolute;
+bottom:2px;
+left:4px;
+font-size:14px
+}
+
+.piece{
+font-size:24px;
+filter:drop-shadow(0 0 4px #000)
+}
+
+#panel{
+width:290px
+}
+
+button{
+padding:12px 20px;
+font-size:18px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+background:linear-gradient(#ffd54f,#ffb300);
+font-weight:bold
+}
+
+button:hover{
+transform:scale(1.06)
+}
+
+#dice{
+font-size:70px;
+margin:14px
+}
+
+#log{
+margin-top:10px;
+height:300px;
+overflow:auto;
+background:rgba(0,0,0,.5);
+padding:10px;
+border-radius:8px;
+text-align:left;
+font-size:14px
+}
+
+.playerStat{
+background:rgba(255,255,255,.12);
+padding:8px;
+border-radius:6px;
+margin-bottom:6px
+}
+
+.rank{
+font-size:12px;
+color:#ffd54f
+}
+
+.crown{
+font-size:14px;
+margin-left:6px
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>👑 三國大富翁 9.0 Emperor Edition</h1>
+
+<div id="game">
+
+<div id="board"></div>
+
+<div id="panel">
+
+<div id="dice">🎲</div>
+<button onclick="rollDice()">🎲 擲骰子</button>
+
+<h3>🏆 天下財力榜</h3>
+<div id="players"></div>
+
+<h3>📜 戰報紀錄</h3>
+<div id="log"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const board=document.getElementById("board")
+const log=document.getElementById("log")
+const playerPanel=document.getElementById("players")
+const diceEl=document.getElementById("dice")
+
+const cities=[
+"洛陽","長安","成都","建業","襄陽","漢中","許昌","鄴城","壽春","北海",
+"南陽","江陵","桂陽","武威","會稽","涼州","交州","宛城","濡須","合肥",
+"新野","巴郡","零陵","柴桑"
+]
+
+const colors=["#c62828","#6a1b9a","#1565c0","#2e7d32","#ef6c00","#00838f"]
+
+const special=["起點","事件","稅收","事件","監獄","事件","稅收","事件"]
+
+const boardData=[]
+
+for(let i=0;i<40;i++){
+
+if(i%5===0){
+boardData.push({name:special[(i/5)%special.length],type:"corner"})
+}
+else{
+boardData.push({
+name:cities[i%cities.length],
+type:"city",
+price:140+Math.floor(Math.random()*90),
+owner:null,
+level:0,
+color:colors[i%colors.length]
+})
+}
+
+}
+
+const mapIndex=[
+0,1,2,3,4,5,6,7,8,9,10,
+39,-2,-2,-2,-2,-2,-2,-2,-2,-2,11,
+38,-2,-2,-2,-2,-2,-2,-2,-2,-2,12,
+37,-2,-2,-2,-2,-2,-2,-2,-2,-2,13,
+36,-2,-2,-2,-2,-2,-2,-2,-2,-2,14,
+35,-2,-2,-2,-2,-2,-2,-2,-2,-2,15,
+34,-2,-2,-2,-2,-2,-2,-2,-2,-2,16,
+33,-2,-2,-2,-2,-2,-2,-2,-2,-2,17,
+32,-2,-2,-2,-2,-2,-2,-2,-2,-2,18,
+31,-2,-2,-2,-2,-2,-2,-2,-2,-2,19,
+30,29,28,27,26,25,24,23,22,21,20
+]
+
+mapIndex.forEach(i=>{
+
+const cell=document.createElement("div")
+
+if(i===-2){
+cell.className="centerMap"
+cell.innerHTML="三國天下<br><span>魏 · 蜀 · 吳</span>"
+board.appendChild(cell)
+return
+}
+
+const data=boardData[i]
+
+cell.className="cell "+data.type
+cell.id="cell"+i
+
+if(data.type==="city"){
+cell.innerHTML=`<div class="colorBar" style="background:${data.color}"></div>
+<div>🏯 ${data.name}</div>`
+}
+else{
+cell.innerHTML=`<div>⚑ ${data.name}</div>`
+}
+
+board.appendChild(cell)
+
+})
+
+const players=[
+{name:"玩家",emoji:"🐉",pos:0,money:2000,ai:false},
+{name:"曹操",emoji:"🐯",pos:0,money:2000,ai:true},
+{name:"劉備",emoji:"🦅",pos:0,money:2000,ai:true},
+{name:"孫權",emoji:"🐢",pos:0,money:2000,ai:true}
+]
+
+let turn=0
+
+function updatePlayers(){
+
+playerPanel.innerHTML=""
+
+const sorted=[...players].sort((a,b)=>b.money-a.money)
+
+sorted.forEach((p,i)=>{
+
+const crown=i===0?" 👑":""
+
+const div=document.createElement("div")
+div.className="playerStat"
+
+
+div.innerHTML=`${p.emoji} ${p.name} 💰${p.money} <span class="rank">#${i+1}${crown}</span>`
+
+playerPanel.appendChild(div)
+
+})
+
+}
+
+function logMsg(msg){
+log.innerHTML="<div>"+msg+"</div>"+log.innerHTML
+}
+
+function clearPieces(){
+document.querySelectorAll(".piece").forEach(p=>p.remove())
+}
+
+function drawPieces(){
+
+clearPieces()
+
+players.forEach(p=>{
+
+const cell=document.getElementById("cell"+p.pos)
+
+if(!cell)return
+
+const piece=document.createElement("div")
+piece.className="piece"
+piece.innerText=p.emoji
+
+cell.appendChild(piece)
+
+})
+
+}
+
+function updateBuildings(){
+
+boardData.forEach((c,i)=>{
+
+if(c.type!=="city")return
+
+const cell=document.getElementById("cell"+i)
+
+let flag=cell.querySelector(".ownerFlag")
+let house=cell.querySelector(".house")
+
+if(flag)flag.remove()
+if(house)house.remove()
+
+if(c.owner){
+
+flag=document.createElement("div")
+flag.className="ownerFlag"
+flag.innerText=c.owner.emoji
+
+cell.appendChild(flag)
+
+if(c.level>0){
+
+house=document.createElement("div")
+house.className="house"
+house.innerText="🏠".repeat(c.level)
+
+cell.appendChild(house)
+
+}
+
+}
+
+})
+
+}
+
+function rollDice(){
+if(players[turn].ai)return
+
+doRoll()
+}
+
+function doRoll(){
+
+let rolls=0
+
+const anim=setInterval(()=>{
+
+diceEl.textContent=["⚀","⚁","⚂","⚃","⚄","⚅"][Math.floor(Math.random()*6)]
+rolls++
+
+if(rolls>12){
+clearInterval(anim)
+const value=Math.floor(Math.random()*6)+1
+movePlayer(value)
+}
+
+},80)
+
+}
+
+function movePlayer(step){
+
+const p=players[turn]
+
+p.pos=(p.pos+step)%40
+
+logMsg(`🚶 ${p.name} 行軍 ${step} 格`)
+
+resolveCell(p)
+
+updatePlayers()
+drawPieces()
+updateBuildings()
+
+checkWin()
+
+nextTurn()
+
+}
+
+function resolveCell(p){
+
+const cell=boardData[p.pos]
+
+if(cell.type==="city"){
+
+if(!cell.owner && p.money>cell.price){
+
+if(!p.ai || Math.random()>0.3){
+
+cell.owner=p
+p.money-=cell.price
+
+logMsg(`🏯 ${p.name} 奪取 ${cell.name}`)
+
+}
+
+}
+
+else if(cell.owner===p){
+
+if(cell.level<3 && p.money>120){
+
+cell.level++
+p.money-=120
+
+logMsg(`🏠 ${p.name} 強化 ${cell.name}`)
+
+}
+
+}
+
+else if(cell.owner && cell.owner!==p){
+
+const rent=Math.floor(cell.price*(0.4+cell.level*0.3))
+
+p.money-=rent
+cell.owner.money+=rent
+
+logMsg(`💰 ${p.name} 向 ${cell.owner.name} 進貢 ${rent}`)
+
+}
+
+}
+
+if(cell.name==="稅收"){
+
+p.money-=180
+logMsg("🏛 朝廷徵稅 -180")
+
+}
+
+if(cell.name==="事件"){
+
+const r=Math.random()
+
+if(r<0.33){p.money+=250;logMsg("🎁 皇帝賞賜 +250")}
+else if(r<0.66){p.money-=180;logMsg("⚔ 邊境戰亂 -180")}
+else{p.money+=150;logMsg("🐪 絲路貿易 +150")}
+
+}
+
+}
+
+function nextTurn(){
+
+turn=(turn+1)%players.length
+
+if(players[turn].ai){
+setTimeout(()=>doRoll(),900)
+}
+
+}
+
+function checkWin(){
+
+players.forEach(p=>{
+
+if(p.money<=0){
+
+logMsg(`💀 ${p.name} 勢力滅亡！`)
+
+}
+
+})
+
+}
+
+updatePlayers()
+drawPieces()
+updateBuildings()
+
+logMsg("⚔ 群雄並起，爭奪天下！")
+
+</script>
+
+</body>
+</html>
